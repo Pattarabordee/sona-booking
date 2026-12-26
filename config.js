@@ -1,0 +1,1 @@
+window.SONA = {"api":"https://esndxezbmusqqqasriuj.supabase.co/functions/v1/sona/api/v1","liffId":"2013443980-aQGO1AtB","auth":{"url":"https://esndxezbmusqqqasriuj.supabase.co","key":"sb_publishable_KeuoxYOUKV7gU15DBc85dA_AVElc4ZO"}};
