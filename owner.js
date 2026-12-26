@@ -14,7 +14,10 @@ const ERR = {
   bad_staff: 'พนักงานคนนี้ถูกลบไปแล้ว', staff_busy: 'พนักงานคนนี้กำลังทำคิวอยู่ ปิดคิวนั้นก่อนแล้วค่อยลบ', too_many_staff: 'ตั้งกะได้สูงสุดวันละ 6 คนต่อสาขา',
   changed: 'เพิ่งมีการแก้จากอีกเครื่อง กรุณาดูค่าล่าสุดแล้วแก้ใหม่', last_service: 'ต้องเปิดขายไว้อย่างน้อย 1 บริการ', bad_account: 'เลขบัญชีไม่ถูกต้อง บัญชีธนาคารมี 10-15 หลัก ส่วน Biller ID มี 15 หลัก', account_taken: 'บัญชีนี้ใช้กับอีกสาขาอยู่ ลบจากสาขานั้นก่อน', bad_request: 'ข้อมูลไม่ถูกต้อง กรุณาเช็กแล้วลองใหม่',
 };
-Object.assign(ERR, { not_found: 'ข้อมูลนี้ถูกลบไปแล้ว' });
+Object.assign(ERR, {
+  not_found: 'ข้อมูลนี้ถูกลบไปแล้ว', same_password: 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม', weak_password: 'รหัสผ่านนี้เดาง่ายหรือยาวเกินไป กรุณาตั้งใหม่',
+  password_unsure: 'เชื่อมต่อไม่ได้ ยังไม่แน่ว่าเปลี่ยนแล้วหรือไม่ เก็บไว้ทั้งรหัสเดิมและรหัสใหม่ แล้วลองเปลี่ยนอีกครั้ง ถ้าขึ้นว่ารหัสเดิมไม่ถูกต้อง แปลว่าเปลี่ยนแล้ว',
+});
 const errText = code => ERR[code] ?? 'ระบบขัดข้อง กรุณาลองอีกครั้ง';
 
 /* ---------- state ---------- */
@@ -80,7 +83,8 @@ const settings = () => {
       ${row('<label for="rem">เตือนนัดใน LINE</label>', `<select id="rem" data-f="remindHours">${opts(REMIND.map(h => [h, before(h)]), s.remindHours)}</select>`)}<p class="small muted">2 ข้อนี้ใช้ทุกสาขา · เตือน 1 ครั้งต่อคิว เฉพาะคิวที่จองข้ามวัน ส่งได้ราว 250 ข้อความต่อเดือนตามแพ็กฟรีของ LINE ระบบเฉลี่ยให้ทุกวัน วันที่คิวเยอะบางคิวจึงไม่ได้รับ ลูกค้าไม่ตอบคิวยังอยู่</p>
       ${row('<label for="stf">พนักงานยืนยันเงินโอนเองได้<br><span class="small muted" style="white-space:normal">ใช้เมื่อเงินเข้าแล้วแต่สลิปตรวจไม่ผ่าน มีชื่อเครื่องในบันทึก</span></label>', `<input type="checkbox" id="stf" data-f="staffTransfer" ${s.staffTransfer ? 'checked' : ''}>`)}
       <h3 class="gap">เลขบัญชีรับโอน</h3><p class="small muted">ใช้ตรวจว่าสลิปโอนเข้าบัญชีของร้านจริง</p>
-      ${bs.map(b => `<div class="acc" data-branch="${b.id}">${row(`<b>${esc(b.name)}</b>`, btn('acc', '+ เพิ่มบัญชี', 'btn', { id: b.id }))}${b.accounts.map(a => row(`${bank(a.type)}<br>${esc(a.number)}`, btn('acc-del', 'ลบ', 'btn no', { id: b.id, k: a.type, to: a.number }))).join('') || '<p class="bad small">ยังไม่มีบัญชี สลิปของสาขานี้จะไม่ผ่านการตรวจ</p>'}</div>`).join('')}</div></div>`;
+      ${bs.map(b => `<div class="acc" data-branch="${b.id}">${row(`<b>${esc(b.name)}</b>`, btn('acc', '+ เพิ่มบัญชี', 'btn', { id: b.id }))}${b.accounts.map(a => row(`${bank(a.type)}<br>${esc(a.number)}`, btn('acc-del', 'ลบ', 'btn no', { id: b.id, k: a.type, to: a.number }))).join('') || '<p class="bad small">ยังไม่มีบัญชี สลิปของสาขานี้จะไม่ผ่านการตรวจ</p>'}</div>`).join('')}
+      <h3 class="gap">บัญชีเจ้าของร้าน</h3>${row(esc(who.email()), btn('password', 'เปลี่ยนรหัสผ่าน', 'btn'))}</div></div>`;
 };
 
 const staffCard = () => {
@@ -175,7 +179,7 @@ const login = error => { drawn = ''; offline = false; $('#app').innerHTML = logi
 /* ---------- sheets ---------- */
 const show = f => { sheet = f; keepFocus($('#sheet'), () => { $('#sheetIn').innerHTML = f(); }); if (!$('#sheet').open) { $('#sheet').showModal(); $('#sheetT').focus(); } };
 const close = () => { if ($('#sheet').open) $('#sheet').close(); };
-$('#sheet').addEventListener('close', () => { sheet = draft = null; });
+$('#sheet').addEventListener('close', () => { sheet = draft = null; $('#newPassword')?.remove(); }); // no typed password stays in the page
 const price = v => /^\d{1,5}$/.test(v.trim()) && Number(v) > 0 ? Number(v) * 100 : null;
 const menuSheet = () => {
   const d = draft, why = !d.th.trim() || !d.en.trim() ? 'ใส่ชื่อให้ครบ' : price(d.price) === null ? 'ใส่ราคาเป็นจำนวนเต็มบาท' : '';
@@ -191,11 +195,19 @@ const accSheet = () => {
     <p class="small muted">ยังใช้พร้อมเพย์เบอร์โทรหรือเลขบัตรไม่ได้ เพราะสลิปแสดงแค่เลขท้าย</p><button type="button" class="primary" data-act="acc-save" ${d.type && ok ? '' : 'disabled'}>${!d.type ? 'เลือกธนาคารก่อน' : ok ? 'บันทึก' : 'ใส่เลขให้ครบ'}</button>${shut}`;
 };
 
+// not redrawn while open, so what is typed stays
+const passwordSheet = () => `${h2('เปลี่ยนรหัสผ่าน')}<form id="newPassword" style="display:grid;gap:12px"><input type="email" autocomplete="username" value="${esc(who.email())}" readonly hidden>
+    <label class="field">รหัสผ่านเดิม<input name="old" type="password" autocomplete="current-password" required></label>
+    <label class="field">รหัสผ่านใหม่ (12 ตัวขึ้นไป)<input name="next" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+    <label class="field">รหัสผ่านใหม่อีกครั้ง<input name="again" type="password" autocomplete="new-password" required></label>
+    <p class="small muted">เปลี่ยนแล้วเครื่องอื่นที่ใช้บัญชีนี้ต้องเข้าสู่ระบบใหม่</p><div id="pwErr" role="alert"></div><button class="primary">เปลี่ยนรหัสผ่าน</button></form>${shut}`;
+
 /* ---------- actions ---------- */
 const staffOf = id => D.branches.flatMap(b => b.staff).find(s => s.id === id), branch = id => D.branches.find(b => b.id === id);
 const ACT = {
   reload: load, close, more: () => { if (whole) return loadLog(true); whole = true; draw(); },
   br: el => { br = el.dataset.k; L = null; draw(); loadLog(); }, stf: el => { stf = el.dataset.k; draw(); }, today: () => { day = null; load(); },
+  password: () => show(passwordSheet),
   logout: () => show(() => `${h2('ออกจากระบบ?')}${btn('logout-ok', 'ออกจากระบบ', 'primary red')}${shut}`),
   'logout-ok': async () => { close(); if (saving) toast('กำลังบันทึกให้เสร็จก่อนออก'); await queue; if (!who.on()) return; who.signOut(); D = L = null; asked++; askedLog++; login(); },
   menu: el => { const { k, id } = el.dataset, x = (k === 'addon' ? D.services.flatMap(s => s.addons) : D.services).find(i => i.id === id); draft = { kind: k, id, was: x, tried: {}, th: x.name_th, en: x.name_en, price: String(x.priceSatang / 100), active: x.active }; show(menuSheet); },
@@ -254,7 +266,16 @@ document.addEventListener('submit', async e => {
     if (await send(`/branches/${b}/staff`, { id: newIds[key + name] ??= crypto.randomUUID(), name }, `เพิ่ม ${name} แล้ว ตั้งกะได้เลย`)) delete newIds[key + name]; else if (D) { typed[key] ??= name; draw(); }
     return;
   }
-  const f = new FormData(e.target), b = e.target.querySelector('button'); if (b.disabled) return; b.disabled = true;
+  const f = new FormData(e.target), b = e.target.querySelector('button'); if (b.disabled) return;
+  if (e.target.id === 'newPassword') {
+    const form = e.target, warn = text => { form.querySelector('#pwErr').innerHTML = text && `<div class="warn">${text}</div>`; };
+    if (f.get('next') !== f.get('again')) return warn('รหัสผ่านใหม่สองช่องไม่ตรงกัน');
+    b.disabled = true; warn('');
+    try { await who.changePassword(f.get('old'), f.get('next')); if (form.isConnected) close(); toast('เปลี่ยนรหัสผ่านแล้ว'); }
+    catch (err) { if (gone(err)) return; b.disabled = false; const text = err.code === 'bad_login' ? 'รหัสผ่านเดิมไม่ถูกต้อง' : errText(err.code); if (form.isConnected && $('#sheet').open) warn(text); else toast(text, true); }
+    return;
+  }
+  b.disabled = true;
   try { await who.signIn(f.get('email').trim(), f.get('password')); day = null; await load(); }
   catch ({ code: c }) { b.disabled = false; $('#loginErr').innerHTML = `<div class="warn">${c === 'offline' ? 'เชื่อมต่อไม่ได้ กรุณาเช็กอินเทอร์เน็ต' : errText(c)}</div>`; }
 });

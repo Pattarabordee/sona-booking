@@ -14,7 +14,7 @@ export const SLIP = {
 // key: where this page keeps its session; root: the API behind it, under config.js's api
 export const makeSession = (key, root) => {
   let session = JSON.parse(store.get(key) ?? 'null'), renewing = null;
-  const keep = s => { session = s && { access: s.access_token, refresh: s.refresh_token, until: Date.now() + s.expires_in * 1000 }; store.set(key, JSON.stringify(session)); };
+  const keep = s => { session = s && { access: s.access_token, refresh: s.refresh_token, until: Date.now() + s.expires_in * 1000, email: s.user?.email }; store.set(key, JSON.stringify(session)); };
   const authCall = async (grant, body) => {
     const res = await fetch(`${auth.url}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: auth.key, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }).catch(() => { throw { code: 'offline' }; });
     if (res.ok) return res.json();
@@ -26,7 +26,7 @@ export const makeSession = (key, root) => {
     if (!now) throw { code: 'bad_login' }; // logged out in another tab
     if (now.refresh !== was.refresh && now.until > Date.now() + 60000) { session = now; return; }
     const got = await authCall('refresh_token', { refresh_token: now.refresh });
-    if (session !== was) throw { code: 'unauthorized' }; // logged out meanwhile: do not bring it back
+    if (session !== was) { if (session) return; throw { code: 'unauthorized' }; } // a new password brought a newer login; or logged out meanwhile: do not bring it back
     keep(got);
   })().finally(() => { renewing = null; });
 
@@ -46,6 +46,19 @@ export const makeSession = (key, root) => {
   return {
     call, on: () => !!session, forget: () => keep(null),
     signIn: async (email, password) => keep(await authCall('password', { email, password })),
+    email: () => session?.email ?? '',
+    // the old password is asked again, so a page left open is not enough to take the account over. Supabase ends every other login
+    changePassword: async (old, password) => {
+      await renewing?.catch(() => {}); // or its answer would replace the login made here
+      if (!session) throw { code: 'unauthorized' };
+      const got = await authCall('password', { email: session.email, password: old });
+      if (!session) throw { code: 'unauthorized' }; // logged out meanwhile
+      keep(got);
+      const headers = { apikey: auth.key, authorization: 'Bearer ' + session.access, 'content-type': 'application/json' };
+      const res = await fetch(auth.url + '/auth/v1/user', { method: 'PUT', headers, body: JSON.stringify({ password, current_password: old }), signal: AbortSignal.timeout(20000) }).catch(() => null);
+      if (!res || res.status >= 500) throw { code: 'password_unsure' };
+      if (!res.ok) throw { code: (await res.json().catch(() => ({}))).error_code === 'same_password' ? 'same_password' : res.status === 422 || res.status === 400 ? 'weak_password' : 'server_error' };
+    },
     signOut: () => {
       const token = session?.access; keep(null);
       if (token) fetch(auth.url + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: auth.key, authorization: 'Bearer ' + token } }).catch(() => {}); // already forgotten here either way
