@@ -84,10 +84,10 @@ export const runs = (from, to, value) => {
 // redrawing replaces the button that was just pressed; put a keyboard or screen-reader user back on it
 export const keepFocus = (root, change) => {
   const a = root.contains(document.activeElement) ? document.activeElement : null, sel = a && ['f', 'act', 'id', 'k', 'to', 'staff'].filter(k => a.dataset[k]).map(k => `[data-${k}="${CSS.escape(a.dataset[k])}"]`).join('');
-  const caret = ['text', 'tel', 'search', 'textarea'].includes(a?.type) ? a.selectionStart : null;
+  const caret = ['text', 'tel', 'search', 'textarea'].includes(a?.type) ? [a.selectionStart, a.selectionEnd] : null;
   change();
   const again = sel && root.querySelector(sel);
-  if (again) { again.focus({ preventScroll: true }); if (caret !== null) again.setSelectionRange(caret, caret); }
+  if (again) { again.focus({ preventScroll: true }); if (caret) again.setSelectionRange(...caret); }
 };
 let toastTimer;
 export const toast = (text, bad = false) => {
